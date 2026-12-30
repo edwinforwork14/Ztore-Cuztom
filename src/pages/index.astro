@@ -1,0 +1,1274 @@
+---
+// Ruta principal del e-commerce.
+---
+
+<!doctype html>
+<html lang="es">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content="ZStore: ropa premium personalizada, impresa bajo demanda. Lleva tu idea." />
+		<link rel="icon" href="/favicon.ico" sizes="any" />
+		<link rel="icon" type="image/png" href="/favicon.png" />
+		<title>ZStore — Lleva tu idea</title>
+	</head>
+	<body>
+		<div class="loader" id="loader" aria-hidden="true">
+			<div class="loader__tiles"></div>
+			<div class="loader__center">
+				<span class="loader__glow"></span>
+				<img class="loader__icon" src="/favicon.png" alt="" />
+			</div>
+		</div>
+
+		<main>
+			<section class="hero">
+				<header class="nav">
+					<a class="logo-link" href="/" aria-label="ZStore, ir al inicio">
+						<img src="/logo.png" alt="ZStore" class="logo" />
+					</a>
+
+					<div class="nav-actions">
+						<button type="button" aria-label="Buscar">
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<circle cx="11" cy="11" r="7" />
+								<path d="m20 20-3.5-3.5" />
+							</svg>
+						</button>
+						<button type="button" aria-label="Cuenta">
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<circle cx="12" cy="8" r="4" />
+								<path d="M4 21c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5" />
+							</svg>
+						</button>
+						<button type="button" aria-label="Carrito de compras, 0 productos" class="cart">
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M5 8h14l-1.2 12H6.2Z" />
+								<path d="M9 8V6a3 3 0 0 1 6 0v2" />
+							</svg>
+							<span class="cart-count">0</span>
+						</button>
+					</div>
+				</header>
+
+				<div class="content">
+					<div class="headline-wrap">
+						<h1>
+							<span class="line line--white">Lleva</span>
+							<span class="line line--purple">Tu</span>
+							<span class="line line--white">Idea.</span>
+						</h1>
+
+						<svg class="doodle" viewBox="0 0 140 230" fill="none" aria-hidden="true">
+							<path d="M24 72 18 24l30 22L70 12l22 34 30-22-6 48Z" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+							<path d="M24 72h92" stroke="currentColor" stroke-width="7" stroke-linecap="round" />
+							<circle cx="124" cy="8" r="5" stroke="currentColor" stroke-width="4.5" />
+							<circle cx="8" cy="10" r="4" stroke="currentColor" stroke-width="3.5" />
+							<path d="M104 112c-4 44-30 76-76 86" stroke="currentColor" stroke-width="7" stroke-linecap="round" />
+							<path d="m48 176-22 20 26 9" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+						</svg>
+					</div>
+
+					<p class="sub">
+						Premium. Personalizado. Impreso bajo demanda.<br />
+						Hecho para ti, no para las masas.
+					</p>
+
+					<a class="cta" href="#tienda">
+						Compra el drop
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M4 12h15M13 6l6 6-6 6" />
+						</svg>
+					</a>
+				</div>
+
+				<aside class="badges" aria-label="Ventajas de ZStore">
+					<p class="badge badge--light">Impreso<br />bajo demanda<br />para ti</p>
+					<p class="badge badge--dark">Sin pedidos<br />mínimos</p>
+					<p class="badge badge--purple">Diseña.<br />Llévalo.<br />Es tuyo.</p>
+				</aside>
+			</section>
+
+			<section class="products" id="tienda" aria-label="Productos">
+				<p class="products__eyebrow">Nuestra colección</p>
+				<div class="carousel" aria-roledescription="carrusel" aria-label="Camisetas de la colección">
+					<div class="carousel__stage"></div>
+				</div>
+				<div class="products__cart-wrap">
+					<button type="button" class="products__cart" aria-label="Carrito de compras, 0 productos">
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M5 8h14l-1.2 12H6.2Z" />
+							<path d="M9 8V6a3 3 0 0 1 6 0v2" />
+						</svg>
+						<span class="products__cart-count">0</span>
+					</button>
+				</div>
+			</section>
+		</main>
+
+		<script is:inline>
+			(() => {
+				const loader = document.getElementById("loader");
+				if (!loader) return;
+				const grid = loader.querySelector(".loader__tiles");
+				const cols = Math.max(6, Math.ceil(window.innerWidth / 96));
+				const rows = Math.max(4, Math.ceil(window.innerHeight / 96));
+				grid.style.setProperty("--cols", cols);
+				grid.style.setProperty("--rows", rows);
+				for (let y = 0; y < rows; y++) {
+					for (let x = 0; x < cols; x++) {
+						const tile = document.createElement("span");
+						tile.className = "loader__tile";
+						const delay = ((x / cols + y / rows) * 0.3 + Math.random() * 0.12).toFixed(2);
+						tile.style.setProperty("--delay", delay + "s");
+						grid.appendChild(tile);
+					}
+				}
+								const start = () => {
+					setTimeout(() => {
+						loader.classList.add("is-out");
+						setTimeout(() => document.body.classList.add("is-ready"), 350);
+						setTimeout(() => loader.remove(), 1800);
+					}, 1500);
+				};
+				if (document.readyState === "complete") start();
+				else window.addEventListener("load", start);
+			})();
+
+			(() => {
+				const body = document.body;
+				const hero = document.querySelector(".hero");
+				if (!hero) return;
+
+				const EXIT = 540; // duración de la salida de los elementos del hero
+				const SLIDE = 980; // duración del deslizamiento de sección
+				let state = "hero"; // hero | leaving | products | returning
+				let acc = 0;
+
+				const goProducts = () => {
+					if (state !== "hero" || !body.classList.contains("is-ready")) return;
+					state = "leaving";
+					acc = 0;
+					body.classList.add("is-leaving");
+					setTimeout(() => {
+						body.classList.add("is-products");
+					}, EXIT);
+					setTimeout(() => {
+						state = "products";
+					}, EXIT + SLIDE);
+				};
+
+				const goHero = () => {
+					if (state !== "products") return;
+					state = "returning";
+					acc = 0;
+					body.classList.add("is-returning");
+					body.classList.remove("is-products");
+					setTimeout(() => {
+						body.classList.remove("is-returning");
+						body.classList.remove("is-leaving");
+						body.classList.remove("is-ready");
+						requestAnimationFrame(() => {
+							requestAnimationFrame(() => body.classList.add("is-ready"));
+						});
+					}, SLIDE);
+					setTimeout(() => {
+						state = "hero";
+					}, SLIDE + 50);
+				};
+
+				const THRESHOLD = 12;
+				window.addEventListener(
+					"wheel",
+					(e) => {
+						e.preventDefault();
+						if (state === "hero") {
+							if (e.deltaY > 0) {
+								acc += e.deltaY;
+								if (acc >= THRESHOLD) goProducts();
+							} else {
+								acc = 0;
+							}
+						} else if (state === "products" && e.deltaY < 0) {
+							goHero();
+						}
+					},
+					{ passive: false }
+				);
+
+				let touchX = null;
+				let touchY = null;
+				window.addEventListener("touchstart", (e) => {
+					touchX = e.touches[0].clientX;
+					touchY = e.touches[0].clientY;
+				}, { passive: true });
+				window.addEventListener("touchend", (e) => {
+					if (touchY === null) return;
+					const dx = touchX - e.changedTouches[0].clientX;
+					const dy = touchY - e.changedTouches[0].clientY;
+					touchX = touchY = null;
+					if (Math.abs(dy) < Math.abs(dx)) return;
+					if (dy > 30) goProducts();
+					else if (dy < -30) goHero();
+				}, { passive: true });
+
+				window.addEventListener("keydown", (e) => {
+					if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") goProducts();
+					else if (e.key === "ArrowUp" || e.key === "PageUp") goHero();
+				});
+
+				const cta = document.querySelector(".cta");
+				if (cta) {
+					cta.addEventListener("click", (e) => {
+						e.preventDefault();
+						goProducts();
+					});
+				}
+			})();
+
+			(() => {
+				const carousel = document.querySelector(".carousel");
+				const stage = carousel && carousel.querySelector(".carousel__stage");
+				if (!carousel || !stage) return;
+
+				const TOTAL = 10;
+				const ANGLES = [0, 23, 45, 66];
+				const SCALES = [1, 0.78, 0.6, 0.44];
+				const OPACITIES = [1, 1, 0.9, 0.75];
+				let current = 0;
+				let R = 360;
+				const items = [];
+
+				for (let i = 0; i < TOTAL; i++) {
+					const btn = document.createElement("button");
+					btn.type = "button";
+					btn.className = "carousel__item";
+					btn.setAttribute("aria-label", "Camiseta " + (i + 1) + " de " + TOTAL);
+					const img = document.createElement("img");
+					img.src = "/frente gris.png";
+					img.alt = i === 0 ? "Camiseta frente gris ZStore" : "";
+					img.draggable = false;
+					btn.appendChild(img);
+					stage.appendChild(btn);
+					items.push(btn);
+					btn.addEventListener("click", () => {
+						if (btn.dataset.diff !== "0") goTo(i);
+					});
+				}
+
+				const measure = () => {
+					R = stage.clientWidth * 0.5;
+				};
+
+				const render = () => {
+					items.forEach((el, i) => {
+						let diff = (((i - current) % TOTAL) + TOTAL) % TOTAL;
+						if (diff > TOTAL / 2) diff -= TOTAL;
+						const ad = Math.abs(diff);
+						el.dataset.diff = String(diff);
+						if (ad > 3) {
+							el.style.transform = "translate(-50%, -50%) scale(0.3)";
+							el.style.opacity = "0";
+							el.style.zIndex = "0";
+							el.style.pointerEvents = "none";
+							return;
+						}
+						const deg = ANGLES[ad];
+						const rad = (deg * Math.PI) / 180;
+						const dir = Math.sign(diff);
+						const x = Math.sin(rad) * R * dir;
+						const z = -R * (1 - Math.cos(rad)) * 0.5;
+						el.style.transform =
+							"translate(-50%, -50%) translate3d(" +
+							x.toFixed(1) +
+							"px, 0, " +
+							z.toFixed(1) +
+							"px) scale(" +
+							SCALES[ad].toFixed(3) +
+							") rotateY(" +
+							(-dir * deg * 0.45).toFixed(2) +
+							"deg)";
+						el.style.opacity = String(OPACITIES[ad]);
+						el.style.zIndex = String(100 - ad);
+						el.style.pointerEvents = ad > 3 ? "none" : "auto";
+						el.classList.toggle("is-center", ad === 0);
+					});
+				};
+
+				const goTo = (i) => {
+					current = ((i % TOTAL) + TOTAL) % TOTAL;
+					render();
+				};
+				const next = () => goTo(current + 1);
+				const prev = () => goTo(current - 1);
+
+				items.forEach((el) => (el.style.transition = "none"));
+				measure();
+				render();
+				requestAnimationFrame(() => items.forEach((el) => (el.style.transition = "")));
+
+				window.addEventListener("resize", () => {
+					measure();
+					render();
+				});
+
+				let timer = null;
+				const stop = () => {
+					if (timer) clearInterval(timer);
+					timer = null;
+				};
+				const play = () => {
+					stop();
+					timer = setInterval(() => {
+						if (document.body.classList.contains("is-products")) next();
+					}, 3200);
+				};
+				play();
+				carousel.addEventListener("pointerenter", stop);
+				carousel.addEventListener("pointerleave", play);
+
+				let dragX = null;
+				let dragY = null;
+				carousel.addEventListener("pointerdown", (e) => {
+					dragX = e.clientX;
+					dragY = e.clientY;
+					stop();
+				});
+				window.addEventListener("pointerup", (e) => {
+					if (dragX === null) return;
+					const dx = e.clientX - dragX;
+					const dy = e.clientY - dragY;
+					dragX = dragY = null;
+					if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+						if (dx < 0) next();
+						else prev();
+					}
+					play();
+				});
+
+				window.addEventListener("keydown", (e) => {
+					if (!document.body.classList.contains("is-products")) return;
+					if (e.key === "ArrowRight") next();
+					else if (e.key === "ArrowLeft") prev();
+				});
+			})();
+		</script>
+	</body>
+</html>
+
+<style is:global>
+	@import url("https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700;800&family=Permanent+Marker&display=swap");
+
+	:root {
+		--purple: #8b2fd8;
+		--purple-light: #a04bf0;
+		--ink: #0a0a0a;
+	}
+
+	html,
+	body {
+		height: 100%;
+		overflow: hidden;
+	}
+
+	body {
+		margin: 0;
+		background: var(--ink);
+		color: #ffffff;
+		font-family: "Barlow Condensed", system-ui, sans-serif;
+		-webkit-font-smoothing: antialiased;
+	}
+
+	main {
+		position: relative;
+		width: 100%;
+		height: 100dvh;
+		overflow: hidden;
+		overscroll-behavior: none;
+	}
+
+	.hero {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		width: 100%;
+		height: 100dvh;
+		overflow: hidden;
+		isolation: isolate;
+		background: #0a0a0a url("/hero_imagen.png") center bottom / cover no-repeat;
+		transition: transform 0.98s cubic-bezier(0.76, 0, 0.24, 1);
+		will-change: transform;
+	}
+
+	body.is-products .hero {
+		transform: translate3d(0, 100%, 0);
+		pointer-events: none;
+	}
+
+	/* Sección de productos */
+	.products {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		display: grid;
+		place-items: center;
+		overflow: hidden;
+		background: radial-gradient(60% 60% at 50% 50%, rgb(139 47 216 / 0.16) 0%, rgb(139 47 216 / 0) 70%), #060606;
+	}
+
+	.products__eyebrow {
+		position: absolute;
+		top: clamp(30px, 8vh, 84px);
+		left: 0;
+		right: 0;
+		margin: 0;
+		padding: 0 20px;
+		font-family: "Permanent Marker", "Anton", cursive;
+		font-weight: 400;
+		font-size: clamp(32px, 5vw, 72px);
+		line-height: 1.05;
+		letter-spacing: 0.02em;
+		text-transform: uppercase;
+		text-align: center;
+		color: #ffffff;
+		text-shadow: 0 3px 0 rgb(10 10 10 / 0.55), 0 0 34px rgb(139 47 216 / 0.55);
+		opacity: 0;
+		transform: translate3d(0, -24px, 0) rotate(-2deg);
+	}
+
+	.carousel {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		transform: translate3d(0, 70px, 0) scale(0.94);
+		cursor: grab;
+		touch-action: pan-y;
+	}
+
+	.carousel:active {
+		cursor: grabbing;
+	}
+
+	.carousel__stage {
+		position: absolute;
+		inset: 0;
+		perspective: 1400px;
+		perspective-origin: 50% 50%;
+		overflow: hidden;
+	}
+
+	.carousel__item {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		transform: translate(-50%, -50%);
+		transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.85s ease;
+		will-change: transform, opacity;
+		cursor: pointer;
+		opacity: 0;
+	}
+
+	.carousel__item::after {
+		content: "";
+		position: absolute;
+		left: 50%;
+		bottom: 1%;
+		z-index: 0;
+		width: 88%;
+		height: 9%;
+		transform: translateX(-50%);
+		border-radius: 50%;
+		background: radial-gradient(ellipse at center, rgb(205 150 255 / 0.95) 0%, rgb(139 47 216 / 0.85) 28%, rgb(139 47 216 / 0.45) 52%, rgb(139 47 216 / 0) 74%);
+		opacity: 0;
+		transition: opacity 0.85s ease;
+		pointer-events: none;
+	}
+
+	.carousel__item.is-center::after {
+		opacity: 1;
+	}
+
+	.carousel__item > img {
+		position: relative;
+		z-index: 1;
+		display: block;
+		height: clamp(220px, 54vh, 540px);
+		width: auto;
+		pointer-events: none;
+		user-select: none;
+		-webkit-user-drag: none;
+		filter: drop-shadow(0 20px 28px rgb(0 0 0 / 0.6));
+	}
+
+	.products__cart-wrap {
+		position: absolute;
+		bottom: clamp(26px, 7vh, 64px);
+		left: 0;
+		right: 0;
+		display: flex;
+		justify-content: center;
+		pointer-events: none;
+	}
+
+	.products__cart {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: clamp(58px, 5.6vw, 72px);
+		height: clamp(58px, 5.6vw, 72px);
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: var(--purple);
+		color: #ffffff;
+		cursor: pointer;
+		pointer-events: auto;
+		box-shadow: 0 12px 34px rgb(139 47 216 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.22);
+		opacity: 0;
+		transform: translate3d(0, 40px, 0) scale(0.8);
+		transition: background 0.2s ease;
+	}
+
+	.products__cart:hover {
+		background: var(--purple-light);
+	}
+
+	.products__cart svg {
+		display: block;
+		width: 46%;
+		height: 46%;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.products__cart-count {
+		position: absolute;
+		top: 2px;
+		right: 2px;
+		display: grid;
+		place-items: center;
+		min-width: 20px;
+		height: 20px;
+		padding: 0 5px;
+		border-radius: 999px;
+		background: #ffffff;
+		color: #0a0a0a;
+		font-size: 12px;
+		font-weight: 800;
+		line-height: 1;
+	}
+
+	body.is-products .products__eyebrow {
+		animation: eyebrow-in 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+	}
+
+	body.is-products .carousel {
+		animation: products-in 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
+	}
+
+	body.is-products .products__cart {
+		animation: cart-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.64s both;
+	}
+
+	@keyframes eyebrow-in {
+		from {
+			opacity: 0;
+			transform: translate3d(0, -24px, 0) rotate(-2deg);
+		}
+		to {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) rotate(-2deg);
+		}
+	}
+
+	@keyframes cart-in {
+		from {
+			opacity: 0;
+			transform: translate3d(0, 40px, 0) scale(0.8);
+		}
+		to {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) scale(1);
+		}
+	}
+
+	@keyframes products-in {
+		from {
+			opacity: 0;
+			transform: translate3d(0, 70px, 0) scale(0.94);
+		}
+		to {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) scale(1);
+		}
+	}
+
+	body.is-returning .products__eyebrow,
+	body.is-returning .carousel,
+	body.is-returning .products__cart {
+		animation: products-out 0.75s cubic-bezier(0.4, 0, 0.2, 1) both;
+	}
+
+	@keyframes products-out {
+		from {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) scale(1);
+		}
+		to {
+			opacity: 0;
+			transform: translate3d(0, -60px, 0) scale(0.96);
+		}
+	}
+
+	.hero::before {
+		content: "";
+		position: absolute;
+		inset: 0 0 clamp(48px, 9vh, 96px);
+		z-index: 0;
+		pointer-events: none;
+		background: linear-gradient(90deg, rgb(6 6 6 / 0.98) 0%, rgb(6 6 6 / 0.94) 24%, rgb(6 6 6 / 0.72) 40%, rgb(6 6 6 / 0.16) 60%, rgb(6 6 6 / 0) 78%);
+		-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
+		mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
+	}
+
+	/* Encabezado */
+	.nav {
+		position: relative;
+		z-index: 3;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: clamp(14px, 2.4vh, 26px) clamp(20px, 4vw, 56px);
+	}
+
+	.logo-link {
+		display: block;
+		flex-shrink: 0;
+		animation: enter-top 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	.logo {
+		display: block;
+		height: clamp(84px, 15vh, 136px);
+		width: auto;
+	}
+
+	.nav-actions {
+		display: flex;
+		align-items: center;
+		gap: clamp(14px, 1.8vw, 26px);
+	}
+
+	.nav-actions button {
+		position: relative;
+		padding: 4px;
+		border: 0;
+		background: transparent;
+		color: #ffffff;
+		cursor: pointer;
+		transition: color 0.2s ease;
+		animation: enter-top 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	.nav-actions button:nth-child(1) {
+		animation-delay: 0.18s;
+	}
+
+	.nav-actions button:nth-child(2) {
+		animation-delay: 0.28s;
+	}
+
+	.nav-actions button:nth-child(3) {
+		animation-delay: 0.38s;
+	}
+
+	.nav-actions button:hover {
+		color: var(--purple-light);
+	}
+
+	.nav-actions svg {
+		display: block;
+		width: clamp(20px, 1.7vw, 25px);
+		height: clamp(20px, 1.7vw, 25px);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.cart-count {
+		position: absolute;
+		top: -6px;
+		right: -8px;
+		display: grid;
+		place-items: center;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 4px;
+		border-radius: 999px;
+		background: var(--purple);
+		color: #ffffff;
+		font-size: 11px;
+		font-weight: 700;
+		line-height: 1;
+	}
+
+	/* Contenido principal */
+	.content {
+		position: absolute;
+		z-index: 2;
+		top: 50%;
+		left: clamp(20px, 4vw, 56px);
+		transform: translateY(-50%);
+		max-width: min(50vw, 700px);
+	}
+
+	.headline-wrap {
+		position: relative;
+	}
+
+	h1 {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		margin: 0;
+		font-family: "Anton", Impact, sans-serif;
+		font-weight: 400;
+		text-transform: uppercase;
+		line-height: 0.86;
+		letter-spacing: 0.005em;
+	}
+
+	h1 .line {
+		display: block;
+		font-size: clamp(3.4rem, min(10.4vw, 15vh), 8.6rem);
+		animation: enter-left 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	h1 .line:nth-child(1) {
+		animation-delay: 0.22s;
+	}
+
+	h1 .line:nth-child(2) {
+		animation-delay: 0.38s;
+	}
+
+	h1 .line:nth-child(3) {
+		animation-delay: 0.54s;
+	}
+
+	h1 .line--white {
+		color: #ffffff;
+	}
+
+	h1 .line--purple {
+		margin: 0.04em 0 0.02em;
+		padding-left: 0.06em;
+		color: var(--purple);
+		font-family: "Permanent Marker", "Anton", sans-serif;
+		font-size: clamp(3rem, min(9.2vw, 13.4vh), 7.6rem);
+		line-height: 0.9;
+		transform: rotate(-5deg);
+		transform-origin: left center;
+		text-shadow: 0 4px 18px rgb(0 0 0 / 0.45);
+		animation-name: enter-purple;
+	}
+
+	.doodle {
+		position: absolute;
+		left: 74%;
+		top: -8%;
+		width: clamp(56px, 7.4vw, 100px);
+		height: auto;
+		color: var(--purple);
+		transform: rotate(8deg);
+		filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.4));
+		animation: enter-doodle 1s cubic-bezier(0.22, 1, 0.36, 1) 0.62s both;
+	}
+
+	.sub {
+		margin: clamp(14px, 2.2vh, 26px) 0 0;
+		font-size: clamp(15px, 1.45vw, 21px);
+		font-weight: 600;
+		line-height: 1.35;
+		letter-spacing: 0.035em;
+		text-transform: uppercase;
+		color: #ece9f2;
+		text-shadow: 0 2px 10px rgb(0 0 0 / 0.6);
+		animation: enter-left 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.72s both;
+	}
+
+	.cta {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 14px;
+		margin-top: clamp(18px, 2.8vh, 34px);
+		padding: clamp(12px, 1.8vh, 17px) clamp(22px, 2.2vw, 32px);
+		border-radius: 2px;
+		background: var(--purple);
+		color: #ffffff;
+		font-family: "Barlow Condensed", sans-serif;
+		font-size: clamp(14px, 1.2vw, 18px);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		text-decoration: none;
+		clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+		box-shadow: 0 12px 30px rgb(139 47 216 / 0.35);
+		transition: background 0.2s ease, transform 0.2s ease;
+		animation: enter-cta 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.86s both;
+	}
+
+	.cta:hover {
+		background: var(--purple-light);
+		transform: translateY(-2px);
+	}
+
+	.cta svg {
+		width: 20px;
+		height: 20px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	/* Etiquetas laterales */
+	.badges {
+		position: absolute;
+		z-index: 3;
+		top: 51%;
+		right: clamp(18px, 3.4vw, 52px);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: clamp(10px, 1.8vh, 22px);
+		width: clamp(112px, 12.5vw, 170px);
+		transform: translateY(-58%);
+	}
+
+	.badge {
+		box-sizing: border-box;
+		width: 100%;
+		margin: 0;
+		padding: clamp(9px, 1.7vh, 17px) clamp(6px, 0.8vw, 12px);
+		font-family: "Anton", Impact, sans-serif;
+		font-size: clamp(11px, 1.08vw, 16px);
+		font-weight: 400;
+		line-height: 1.14;
+		letter-spacing: 0.03em;
+		text-align: center;
+		text-transform: uppercase;
+		clip-path: polygon(1% 4%, 9% 0, 24% 2.5%, 42% 0, 61% 3%, 80% 0, 94% 2%, 100% 0, 99% 14%, 100% 35%, 98% 56%, 100% 78%, 99% 100%, 90% 98%, 72% 100%, 52% 97.5%, 32% 100%, 14% 98%, 0 100%, 1% 78%, 0 55%, 2% 32%, 0 14%);
+	}
+
+	.badge--light {
+		background: #e9e5dd;
+		color: #141414;
+		transform: rotate(-2deg);
+		animation: enter-badge-light 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.58s both;
+	}
+
+	.badge--dark {
+		background: #0c0c0c;
+		color: #ffffff;
+		transform: rotate(1.5deg);
+		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+		animation: enter-badge-dark 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.72s both;
+	}
+
+	.badge--purple {
+		background: var(--purple);
+		color: #0b0b0b;
+		transform: rotate(-2.5deg);
+		animation: enter-badge-purple 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.86s both;
+	}
+
+	/* Pantalla de carga */
+	.loader {
+		position: fixed;
+		inset: 0;
+		z-index: 9999;
+		display: grid;
+		place-items: center;
+		overflow: hidden;
+		background: transparent;
+	}
+
+	.loader__tiles {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		grid-template-columns: repeat(var(--cols, 24), 1fr);
+		grid-template-rows: repeat(var(--rows, 12), 1fr);
+	}
+
+	.loader__tile {
+		background: #060606;
+	}
+
+	.loader.is-out .loader__tile {
+		animation: loader-tile-out 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0s) both;
+	}
+
+	@keyframes loader-tile-out {
+		from {
+			opacity: 1;
+			transform: scale(1);
+		}
+		to {
+			opacity: 0;
+			transform: scale(0.2);
+		}
+	}
+
+	.loader__center {
+		position: relative;
+		z-index: 2;
+		display: grid;
+		place-items: center;
+	}
+
+	.loader.is-out .loader__center {
+		animation: loader-center-out 0.45s ease both;
+	}
+
+	@keyframes loader-center-out {
+		from {
+			opacity: 1;
+			transform: scale(1);
+		}
+		to {
+			opacity: 0;
+			transform: scale(0.82);
+		}
+	}
+
+	.loader__glow {
+		position: absolute;
+		width: min(46vw, 340px);
+		aspect-ratio: 1;
+		border-radius: 50%;
+		background: radial-gradient(circle, rgb(139 47 216 / 0.9) 0%, rgb(139 47 216 / 0.65) 22%, rgb(139 47 216 / 0.32) 42%, rgb(139 47 216 / 0.1) 58%, rgb(139 47 216 / 0) 72%);
+		will-change: transform, opacity;
+		animation: loader-pulse 1.35s ease-in-out infinite alternate;
+	}
+
+	.loader__icon {
+		position: relative;
+		width: clamp(84px, 11vw, 132px);
+		height: auto;
+		filter: drop-shadow(0 0 16px rgb(139 47 216 / 0.7)) drop-shadow(0 0 36px rgb(139 47 216 / 0.4));
+		animation: loader-icon-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	@keyframes loader-icon-in {
+		from {
+			opacity: 0;
+			transform: scale(0.7);
+		}
+		to {
+			opacity: 1;
+			transform: scale(1);
+		}
+	}
+
+	@keyframes loader-pulse {
+		from {
+			opacity: 0.55;
+			transform: scale(0.8);
+		}
+		to {
+			opacity: 1;
+			transform: scale(1.18);
+		}
+	}
+
+	/* Las animaciones del hero esperan a que termine la carga */
+	.logo-link,
+	.nav-actions button,
+	h1 .line,
+	.doodle,
+	.sub,
+	.cta,
+	.badge {
+		animation-play-state: paused;
+	}
+
+	body.is-ready .logo-link,
+	body.is-ready .nav-actions button,
+	body.is-ready h1 .line,
+	body.is-ready .doodle,
+	body.is-ready .sub,
+	body.is-ready .cta,
+	body.is-ready .badge {
+		animation-play-state: running;
+	}
+
+	/* Animaciones de entrada */
+	@keyframes enter-top {
+		from {
+			opacity: 0;
+			transform: translate3d(0, -36px, 0);
+		}
+		to {
+			opacity: 1;
+			transform: translate3d(0, 0, 0);
+		}
+	}
+
+	@keyframes enter-left {
+		from {
+			opacity: 0;
+			transform: translate3d(-70px, 0, 0);
+		}
+		to {
+			opacity: 1;
+			transform: translate3d(0, 0, 0);
+		}
+	}
+
+	@keyframes enter-purple {
+		from {
+			opacity: 0;
+			transform: translate3d(-70px, 0, 0) rotate(-5deg);
+		}
+		to {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) rotate(-5deg);
+		}
+	}
+
+	@keyframes enter-doodle {
+		from {
+			opacity: 0;
+			transform: translate3d(44px, -44px, 0) rotate(26deg);
+		}
+		to {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) rotate(8deg);
+		}
+	}
+
+	@keyframes enter-cta {
+		from {
+			opacity: 0;
+			transform: translate3d(-50px, 18px, 0);
+		}
+		to {
+			opacity: 1;
+			transform: translate3d(0, 0, 0);
+		}
+	}
+
+	@keyframes enter-badge-light {
+		from {
+			opacity: 0;
+			transform: translate3d(80px, 0, 0) rotate(-2deg);
+		}
+		to {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) rotate(-2deg);
+		}
+	}
+
+	@keyframes enter-badge-dark {
+		from {
+			opacity: 0;
+			transform: translate3d(80px, 0, 0) rotate(1.5deg);
+		}
+		to {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) rotate(1.5deg);
+		}
+	}
+
+	@keyframes enter-badge-purple {
+		from {
+			opacity: 0;
+			transform: translate3d(80px, 0, 0) rotate(-2.5deg);
+		}
+		to {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) rotate(-2.5deg);
+		}
+	}
+
+	/* Salida de los elementos del hero al bajar a productos */
+	body.is-leaving .logo-link,
+	body.is-leaving .nav-actions button {
+		animation: exit-top 0.45s cubic-bezier(0.5, 0, 0.75, 0) both;
+	}
+
+	body.is-leaving .nav-actions button:nth-child(2) {
+		animation-delay: 0.03s;
+	}
+
+	body.is-leaving .nav-actions button:nth-child(3) {
+		animation-delay: 0.06s;
+	}
+
+	body.is-leaving h1 .line {
+		animation: exit-left 0.45s cubic-bezier(0.5, 0, 0.75, 0) both;
+	}
+
+	body.is-leaving h1 .line:nth-child(2) {
+		animation-delay: 0.04s;
+	}
+
+	body.is-leaving h1 .line:nth-child(3) {
+		animation-delay: 0.08s;
+	}
+
+	body.is-leaving h1 .line--purple {
+		animation-name: exit-purple;
+	}
+
+	body.is-leaving .doodle {
+		animation: exit-doodle 0.45s cubic-bezier(0.5, 0, 0.75, 0) 0.05s both;
+	}
+
+	body.is-leaving .sub {
+		animation: exit-left 0.45s cubic-bezier(0.5, 0, 0.75, 0) 0.06s both;
+	}
+
+	body.is-leaving .cta {
+		animation: exit-cta 0.45s cubic-bezier(0.5, 0, 0.75, 0) 0.08s both;
+	}
+
+	body.is-leaving .badge--light {
+		animation: exit-badge-light 0.45s cubic-bezier(0.5, 0, 0.75, 0) 0.08s both;
+	}
+
+	body.is-leaving .badge--dark {
+		animation: exit-badge-dark 0.45s cubic-bezier(0.5, 0, 0.75, 0) 0.11s both;
+	}
+
+	body.is-leaving .badge--purple {
+		animation: exit-badge-purple 0.45s cubic-bezier(0.5, 0, 0.75, 0) 0.14s both;
+	}
+
+	@keyframes exit-top {
+		from {
+			opacity: 1;
+			transform: translate3d(0, 0, 0);
+		}
+		to {
+			opacity: 0;
+			transform: translate3d(0, -36px, 0);
+		}
+	}
+
+	@keyframes exit-left {
+		from {
+			opacity: 1;
+			transform: translate3d(0, 0, 0);
+		}
+		to {
+			opacity: 0;
+			transform: translate3d(-70px, 0, 0);
+		}
+	}
+
+	@keyframes exit-purple {
+		from {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) rotate(-5deg);
+		}
+		to {
+			opacity: 0;
+			transform: translate3d(-70px, 0, 0) rotate(-5deg);
+		}
+	}
+
+	@keyframes exit-doodle {
+		from {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) rotate(8deg);
+		}
+		to {
+			opacity: 0;
+			transform: translate3d(44px, -44px, 0) rotate(26deg);
+		}
+	}
+
+	@keyframes exit-cta {
+		from {
+			opacity: 1;
+			transform: translate3d(0, 0, 0);
+		}
+		to {
+			opacity: 0;
+			transform: translate3d(-50px, 18px, 0);
+		}
+	}
+
+	@keyframes exit-badge-light {
+		from {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) rotate(-2deg);
+		}
+		to {
+			opacity: 0;
+			transform: translate3d(80px, 0, 0) rotate(-2deg);
+		}
+	}
+
+	@keyframes exit-badge-dark {
+		from {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) rotate(1.5deg);
+		}
+		to {
+			opacity: 0;
+			transform: translate3d(80px, 0, 0) rotate(1.5deg);
+		}
+	}
+
+	@keyframes exit-badge-purple {
+		from {
+			opacity: 1;
+			transform: translate3d(0, 0, 0) rotate(-2.5deg);
+		}
+		to {
+			opacity: 0;
+			transform: translate3d(80px, 0, 0) rotate(-2.5deg);
+		}
+	}
+
+	/* Adaptación a pantallas pequeñas */
+	@media (max-width: 1080px) {
+		.badges {
+			display: none;
+		}
+
+		.content {
+			max-width: 62vw;
+		}
+	}
+
+	@media (max-width: 860px) {
+		.hero::before {
+			background: linear-gradient(90deg, rgb(6 6 6 / 0.96) 0%, rgb(6 6 6 / 0.86) 48%, rgb(6 6 6 / 0.35) 100%);
+		}
+
+		.content {
+			top: 50%;
+			max-width: calc(100vw - 40px);
+		}
+
+		.carousel__item > img {
+			height: clamp(160px, 38vh, 360px);
+		}
+	}
+</style>
