@@ -3,7 +3,9 @@ export type Product = {
 	name: string;
 	price: number;
 	desc: string;
-	img?: string | null;
+	img?: string | null; // frente
+	backImg?: string | null;
+	sideImgs?: string[];
 };
 
 export type Collection = {
@@ -57,7 +59,7 @@ export const DEFAULT_COLLECTIONS: Record<"shirts" | "monos", Collection> = {
 };
 
 export function buildCollections(
-	rows: { id: number; collection: string; name: string; price: string | number; description: string; image: string | null }[]
+	rows: { id: number; collection: string; name: string; price: string | number; description: string; image: string | null; backImage?: string | null; sideImages?: string[] }[]
 ): Record<"shirts" | "monos", Collection> {
 	const out: Record<"shirts" | "monos", Collection> = {
 		shirts: { ...DEFAULT_COLLECTIONS.shirts, products: [] },
@@ -71,7 +73,9 @@ export function buildCollections(
 				name: r.name,
 				price: Number(r.price),
 				desc: r.description || "",
-				img: r.image || null
+				img: r.image || null,
+				backImg: r.backImage || null,
+				sideImgs: r.sideImages || []
 			}));
 	}
 	return out;

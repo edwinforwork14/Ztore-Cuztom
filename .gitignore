@@ -25,3 +25,6 @@ pnpm-debug.log*
 
 # subidas y datos locales
 data/
+
+# Vercel build output
+.vercel/

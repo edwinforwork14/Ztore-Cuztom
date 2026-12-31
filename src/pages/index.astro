@@ -120,6 +120,10 @@ try {
 							<path d="M19 12H5M11 6l-6 6 6 6" />
 						</svg>
 					</button>
+					<div class="product-detail__media">
+						<img id="detail-img" class="product-detail__img" alt="" />
+						<div class="product-detail__views" id="detail-views"></div>
+					</div>
 					<p class="product-detail__name"></p>
 					<p class="product-detail__price"><span class="product-detail__price-usd"></span><span class="product-detail__price-bs"></span></p>
 					<p class="product-detail__desc"></p>
@@ -449,6 +453,7 @@ try {
 				let current = 0;
 				let R = 360;
 				let detailOpen = false;
+				let currentDetailView = "front";
 				const items = [];
 
 				/* Estado de combinacion camiseta + mono */
@@ -484,6 +489,8 @@ try {
 				const combineNext = document.querySelector(".combine__nav--next");
 				const combineSelectedImg = document.getElementById("combine-selected-img");
 				const combineChange = document.getElementById("combine-change");
+				const detailImg = document.getElementById("detail-img");
+				const detailViews = document.getElementById("detail-views");
 
 				const cartBtn = document.querySelector(".products__cart");
 				const cartCount = document.querySelector(".products__cart-count");
@@ -664,6 +671,52 @@ try {
 					return PRODUCTS[current].price;
 				};
 
+				const productViews = (p, col) => {
+					const views = [];
+					if (!p) return views;
+					views.push({ key: "front", label: "Frente", url: p.img || (col ? col.img : "") });
+					if (p.backImg) views.push({ key: "back", label: "Espalda", url: p.backImg });
+					if (Array.isArray(p.sideImgs)) {
+						p.sideImgs.forEach((u, i) => {
+							if (u) views.push({ key: "side-" + i, label: "Lado " + (i + 1), url: u });
+						});
+					}
+					return views;
+				};
+
+				const renderDetailViews = (p, col) => {
+					if (!detailViews) return;
+					detailViews.innerHTML = "";
+					const views = productViews(p, col);
+					if (views.length <= 1) {
+						detailViews.style.display = "none";
+						return;
+					}
+					detailViews.style.display = "flex";
+					views.forEach((v) => {
+						const btn = document.createElement("button");
+						btn.type = "button";
+						btn.className = "product-detail__view";
+						btn.textContent = v.label;
+						btn.dataset.view = v.key;
+						if (v.key === currentDetailView) btn.classList.add("is-active");
+						btn.addEventListener("click", () => setDetailView(v.key, p, col));
+						detailViews.appendChild(btn);
+					});
+				};
+
+				const setDetailView = (key, p, col) => {
+					currentDetailView = key;
+					const views = productViews(p, col);
+					const v = views.find((x) => x.key === key) || views[0];
+					if (detailImg && v) detailImg.src = v.url;
+					if (detailViews) {
+						Array.from(detailViews.children).forEach((b) => {
+							b.classList.toggle("is-active", b.dataset.view === key);
+						});
+					}
+				};
+
 				const fillDetail = () => {
 					if (combine.mode === "selected" && combine.fixedKey && combine.otherKey) {
 						const shirtI = combine.fixedKey === "shirts" ? combine.fixedIndex : combine.otherIndex;
@@ -675,12 +728,21 @@ try {
 						if (detailPrice) detailPrice.textContent = fmt(total);
 						if (detailPriceBs) detailPriceBs.textContent = fmtBs(total);
 						if (detailDesc) detailDesc.textContent = shirt.desc + " " + mono.desc;
+						if (detailImg) detailImg.style.display = "none";
+						if (detailViews) detailViews.style.display = "none";
 					} else {
 						const p = PRODUCTS[current];
 						if (detailName) detailName.textContent = p.name;
 						if (detailPrice) detailPrice.textContent = fmt(p.price);
 						if (detailPriceBs) detailPriceBs.textContent = fmtBs(p.price);
 						if (detailDesc) detailDesc.textContent = p.desc;
+						if (detailImg) {
+							detailImg.style.display = "";
+							currentDetailView = "front";
+							const col = collectionKey === "shirts" ? COLLECTIONS.shirts : COLLECTIONS.monos;
+							renderDetailViews(p, col);
+							setDetailView("front", p, col);
+						}
 					}
 					if (orderLabel) orderLabel.textContent = "Realizar orden";
 					if (orderBtn) orderBtn.classList.remove("is-added");
@@ -707,6 +769,12 @@ try {
 					combine.fixedKey = fixedKey;
 					combine.fixedIndex = current;
 					combine.otherKey = otherKey;
+					currentDetailView = "front";
+					if (detailImg) {
+						const p = PRODUCTS[current];
+						const col = collectionKey === "shirts" ? COLLECTIONS.shirts : COLLECTIONS.monos;
+						if (p && p.img) detailImg.src = p.img;
+					}
 					combine.otherIndex = 0;
 					setupMini(otherKey);
 					document.body.classList.remove("is-combined");
@@ -749,8 +817,9 @@ try {
 					combine.mode = "selected";
 					combine.otherIndex = miniCurrent;
 					if (combineSelectedImg) {
-						combineSelectedImg.src = other.img;
-						combineSelectedImg.alt = other.products[miniCurrent].name;
+						const otherProduct = other.products[miniCurrent];
+						combineSelectedImg.src = (otherProduct && otherProduct.img) || other.img;
+						combineSelectedImg.alt = otherProduct ? otherProduct.name : "";
 					}
 					if (combineChange) combineChange.setAttribute("aria-hidden", "false");
 					document.body.classList.remove("is-combining");
@@ -1600,6 +1669,49 @@ try {
 
 	.product-detail__name {
 		margin-top: clamp(8px, 1.6vh, 18px);
+	}
+
+	.product-detail__media {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+		margin: 12px 0;
+	}
+
+	.product-detail__img {
+		max-width: 220px;
+		max-height: 220px;
+		width: 100%;
+		height: auto;
+		object-fit: contain;
+		border-radius: 12px;
+		background: rgb(255 255 255 / 0.05);
+	}
+
+	.product-detail__views {
+		display: flex;
+		gap: 8px;
+		flex-wrap: wrap;
+		justify-content: center;
+	}
+
+	.product-detail__view {
+		padding: 4px 10px;
+		border-radius: 999px;
+		border: 1px solid rgb(255 255 255 / 0.2);
+		background: transparent;
+		color: #fff;
+		cursor: pointer;
+		font-size: 12px;
+	}
+
+	.product-detail__view.is-active {
+		background: rgb(139 47 216 / 0.4);
+		border-color: rgb(139 47 216);
+	}
+
+	.product-detail__name {
 		font-family: "Anton", Impact, sans-serif;
 		font-size: clamp(2.6rem, 5.6vw, 5.6rem);
 		line-height: 0.95;

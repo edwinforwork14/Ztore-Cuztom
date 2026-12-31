@@ -3,13 +3,23 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ensureSchema, getPool } from "./db";
 
+export type ProductImageRow = {
+	id: number;
+	product_id: number;
+	view: "back" | "side";
+	url: string;
+	sort_order: number;
+};
+
 export type ProductRow = {
 	id: number;
 	collection: "shirts" | "monos";
 	name: string;
 	price: string;
 	description: string;
-	image: string | null;
+	image: string | null; // frente
+	backImage: string | null;
+	sideImages: string[];
 };
 
 export function uploadDir(): string {
@@ -48,15 +58,73 @@ function detectImage(buf: Buffer): { ext: string; mime: string } | null {
 	return null;
 }
 
+function supabaseConfig(): { url: string; key: string; bucket: string } | null {
+	const url = (process.env.SUPABASE_URL || "").trim().replace(/\/$/, "");
+	const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "").trim();
+	const bucket = (process.env.SUPABASE_STORAGE_BUCKET || "products").trim();
+	if (!url || !key) return null;
+	return { url, key, bucket };
+}
+
+async function ensureBucket(cfg: { url: string; key: string; bucket: string }): Promise<void> {
+	try {
+		const res = await fetch(`${cfg.url}/storage/v1/bucket`, {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${cfg.key}`,
+				"Content-Type": "application/json",
+				apikey: cfg.key
+			},
+			body: JSON.stringify({ id: cfg.bucket, name: cfg.bucket, public: true })
+		});
+		// 409 = already exists; ignore
+		if (!res.ok && res.status !== 409) {
+			// try to continue anyway
+		}
+	} catch {
+		// ignore
+	}
+}
+
+async function uploadToSupabase(
+	cfg: { url: string; key: string; bucket: string },
+	filename: string,
+	buf: Buffer,
+	mime: string
+): Promise<string | null> {
+	await ensureBucket(cfg);
+	const res = await fetch(`${cfg.url}/storage/v1/object/${cfg.bucket}/${filename}`, {
+		method: "POST",
+		headers: {
+			Authorization: `Bearer ${cfg.key}`,
+			"Content-Type": mime,
+			apikey: cfg.key,
+			"x-upsert": "true"
+		},
+		body: buf
+	});
+	if (!res.ok) return null;
+	return `${cfg.url}/storage/v1/object/public/${cfg.bucket}/${filename}`;
+}
+
 export async function saveImage(file: File): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
 	if (file.size === 0) return { ok: false, error: "La imagen está vacía." };
 	if (file.size > MAX_IMAGE_BYTES) return { ok: false, error: "La imagen no puede pesar más de 4 MB." };
 	const buf = Buffer.from(await file.arrayBuffer());
 	const info = detectImage(buf);
 	if (!info) return { ok: false, error: "Solo se permiten imágenes PNG, JPG o WEBP." };
+
+	const filename = randomBytes(16).toString("hex") + "." + info.ext;
+
+	const cfg = supabaseConfig();
+	if (cfg) {
+		const url = await uploadToSupabase(cfg, filename, buf, info.mime);
+		if (url) return { ok: true, url };
+		// fall through to local if upload failed
+	}
+
 	const dir = uploadDir();
 	await mkdir(dir, { recursive: true });
-	const filename = randomBytes(16).toString("hex") + "." + info.ext;
 	await writeFile(path.join(dir, filename), buf, { mode: 0o644 });
 	return { ok: true, url: "/uploads/" + filename };
 }
@@ -76,7 +144,29 @@ export async function listProducts(): Promise<ProductRow[]> {
 	const res = await getPool().query(
 		"SELECT id, collection, name, price, description, image FROM products ORDER BY collection ASC, sort_order ASC, id ASC"
 	);
-	return res.rows;
+	const rows = res.rows;
+	if (rows.length === 0) return [];
+	const ids = rows.map((r) => r.id);
+	const imgRes = await getPool().query(
+		"SELECT id, product_id, view, url, sort_order FROM product_images WHERE product_id = ANY($1::int[]) ORDER BY sort_order ASC, id ASC",
+		[ids]
+	);
+	const backBy = new Map<number, string>();
+	const sidesBy = new Map<number, string[]>();
+	for (const im of imgRes.rows) {
+		if (im.view === "back") {
+			if (!backBy.has(im.product_id)) backBy.set(im.product_id, im.url);
+		} else {
+			const list = sidesBy.get(im.product_id) || [];
+			list.push(im.url);
+			sidesBy.set(im.product_id, list);
+		}
+	}
+	return rows.map((r) => ({
+		...r,
+		backImage: backBy.get(r.id) || null,
+		sideImages: sidesBy.get(r.id) || []
+	}));
 }
 
 export async function createProduct(v: {
@@ -85,12 +175,13 @@ export async function createProduct(v: {
 	price: number;
 	description: string;
 	image: string | null;
-}): Promise<void> {
+}): Promise<number> {
 	await ensureSchema();
-	await getPool().query(
-		"INSERT INTO products (collection, name, price, description, image) VALUES ($1, $2, $3, $4, $5)",
+	const res = await getPool().query(
+		"INSERT INTO products (collection, name, price, description, image) VALUES ($1, $2, $3, $4, $5) RETURNING id",
 		[v.collection, v.name, v.price, v.description, v.image]
 	);
+	return res.rows[0].id as number;
 }
 
 export async function updateProduct(
@@ -114,4 +205,30 @@ export async function updateProduct(
 export async function deleteProduct(id: number): Promise<void> {
 	await ensureSchema();
 	await getPool().query("DELETE FROM products WHERE id = $1", [id]);
+}
+
+export async function listProductImages(productId: number): Promise<ProductImageRow[]> {
+	await ensureSchema();
+	const res = await getPool().query(
+		"SELECT id, product_id, view, url, sort_order FROM product_images WHERE product_id = $1 ORDER BY sort_order ASC, id ASC",
+		[productId]
+	);
+	return res.rows;
+}
+
+export async function addProductImage(productId: number, view: "back" | "side", url: string, sortOrder = 0): Promise<void> {
+	await ensureSchema();
+	await getPool().query(
+		"INSERT INTO product_images (product_id, view, url, sort_order) VALUES ($1, $2, $3, $4)",
+		[productId, view, url, sortOrder]
+	);
+}
+
+export async function deleteProductImages(productId: number, view?: "back" | "side"): Promise<void> {
+	await ensureSchema();
+	if (view) {
+		await getPool().query("DELETE FROM product_images WHERE product_id = $1 AND view = $2", [productId, view]);
+	} else {
+		await getPool().query("DELETE FROM product_images WHERE product_id = $1", [productId]);
+	}
 }
