@@ -1,49 +1,322 @@
 ---
-// Ruta del panel del administrador.
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { getSession } from "../../lib/auth";
+import { getAccountingSummary, listOrders } from "../../lib/orders";
+import { listProducts } from "../../lib/products";
+import { money, fmtDateTime, statusTone, payTone, statusLabel, payLabel, fmtDay } from "../../lib/adminFormat";
+
+const session = await getSession(Astro.request);
+
+let summary: Awaited<ReturnType<typeof getAccountingSummary>> | null = null;
+let recent: Awaited<ReturnType<typeof listOrders>> = [];
+let productCount = 0;
+let catalogValue = 0;
+let dbError = false;
+
+if (session) {
+	try {
+		summary = await getAccountingSummary();
+	} catch {
+		dbError = true;
+	}
+	try {
+		recent = await listOrders(6);
+	} catch {
+		dbError = true;
+	}
+	try {
+		const products = await listProducts();
+		productCount = products.length;
+		catalogValue = products.reduce((sum, p) => sum + Number(p.price), 0);
+	} catch {}
+}
+
+const chartMax = summary ? Math.max(1, ...summary.daily.flatMap((d) => [d.income, d.expense])) : 1;
+const unpaidTotal = summary ? summary.partialCount + summary.unpaidCount : 0;
+const paymentsTotal = summary ? summary.paidCount + summary.partialCount + summary.unpaidCount : 0;
+const pct = (n: number) => (paymentsTotal > 0 ? (n / paymentsTotal) * 100 : 0);
 ---
 
-<!doctype html>
-<html lang="es">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="robots" content="noindex" />
-		<title>Panel del administrador</title>
-	</head>
-	<body>
-		<main>
-			<h1>Panel del administrador</h1>
-		</main>
-	</body>
-</html>
+<AdminLayout title="Resumen" active="resumen">
+	<Fragment slot="actions">
+		<a class="btn btn--ghost btn--sm" href="/admin/contabilidad">Ver contabilidad</a>
+		<a class="btn" href="/admin/pedidos">Pedidos</a>
+	</Fragment>
 
-<style is:global>
-	html,
-	body {
+	{
+		!session ? null : dbError || !summary ? (
+			<p class="adm-alert is-error">No se pudo leer la base de datos. Revisa que PostgreSQL esté encendido.</p>
+		) : (
+			<div class="stack">
+				<section class="stats" aria-label="Resumen de ventas">
+					<div class="stat">
+						<div class="stat__label">Ventas totales</div>
+						<div class="stat__value">{money(summary.salesTotal)}</div>
+						<div class="stat__note">{summary.ordersTotal} pedidos registrados</div>
+					</div>
+					<div class="stat stat--mint">
+						<div class="stat__label">Cobrado</div>
+						<div class="stat__value">{money(summary.incomeTotal)}</div>
+						<div class="stat__note">Incluye {money(summary.incomeOther)} de ingresos manuales</div>
+					</div>
+					<div class="stat stat--rose">
+						<div class="stat__label">Por cobrar</div>
+						<div class="stat__value">{money(summary.receivable)}</div>
+						<div class="stat__note">{unpaidTotal} pedidos con saldo pendiente</div>
+					</div>
+					<div class="stat stat--purple">
+						<div class="stat__label">Balance neto</div>
+						<div class="stat__value">{money(summary.balance)}</div>
+						<div class="stat__note">Egresos: {money(summary.expenseTotal)}</div>
+					</div>
+				</section>
+
+				<div class="cols cols--sidebar">
+					<div class="stack">
+						<section class="card">
+							<div class="card__head">
+								<h2 class="card__title">Últimos 7 días</h2>
+								<span class="hint">Cobros y egresos por día</span>
+							</div>
+							<div class="chart">
+								{summary.daily.map((d) => (
+									<div class="chart__col">
+										<div class="chart__bars">
+											<span
+												class:list={["chart__bar", "chart__bar--in", { "is-zero": d.income === 0 }]}
+												style={`height:${(d.income / chartMax) * 100}%`}
+												title={`Ingresos: ${money(d.income)}`}
+											/>
+											<span
+												class:list={["chart__bar", "chart__bar--out", { "is-zero": d.expense === 0 }]}
+												style={`height:${(d.expense / chartMax) * 100}%`}
+												title={`Egresos: ${money(d.expense)}`}
+											/>
+										</div>
+										<span class="chart__day">{fmtDay(d.day)}</span>
+									</div>
+								))}
+							</div>
+							<div class="chart__legend">
+								<span><i class="dot dot--in" /> Ingresos</span>
+								<span><i class="dot dot--out" /> Egresos</span>
+								<span class="chart__max">Máximo del día: {money(chartMax)}</span>
+							</div>
+						</section>
+
+						<section class="card">
+							<div class="card__head">
+								<h2 class="card__title">Pedidos recientes</h2>
+								<a class="btn btn--ghost btn--sm" href="/admin/pedidos">Ver todos</a>
+							</div>
+							{recent.length === 0 ? (
+								<p class="empty">Aún no hay pedidos. Cuando alguien compre en la tienda, aparecerá aquí.</p>
+							) : (
+								<div class="table-wrap">
+									<table class="table">
+										<thead>
+											<tr>
+												<th>Código</th>
+												<th>Cliente</th>
+												<th>Estado</th>
+												<th>Pago</th>
+												<th class="num">Total</th>
+											</tr>
+										</thead>
+										<tbody>
+											{recent.map((o) => (
+												<tr>
+													<td class="nowrap">
+														<a class="code-link" href={`/admin/pedidos?ver=${o.id}#pedido-${o.id}`}>{o.code}</a>
+														<span class="cell-sub">{fmtDateTime(o.created_at)}</span>
+													</td>
+													<td>
+														<span class="cell-main">{o.customer_name}</span>
+														<span class="cell-sub">{o.customer_phone}</span>
+													</td>
+													<td><span class={`pill pill--${statusTone(o.status)}`}>{statusLabel(o.status)}</span></td>
+													<td><span class={`pill pill--${payTone(o.payment_state)}`}>{payLabel(o.payment_state)}</span></td>
+													<td class="num">{money(o.total)}</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								</div>
+							)}
+						</section>
+					</div>
+
+					<div class="stack">
+						<section class="card">
+							<div class="card__head">
+								<h2 class="card__title">Cobros</h2>
+							</div>
+							{paymentsTotal > 0 && (
+								<div class="split" role="img" aria-label="Distribución de pedidos por estado de pago">
+									<span class="split__seg split__seg--paid" style={`width:${pct(summary.paidCount)}%`} />
+									<span class="split__seg split__seg--partial" style={`width:${pct(summary.partialCount)}%`} />
+									<span class="split__seg split__seg--unpaid" style={`width:${pct(summary.unpaidCount)}%`} />
+								</div>
+							)}
+							<ul class="pay-list">
+								<li>
+									<span class="pill pill--mint">Pagado</span>
+									<strong>{summary.paidCount}</strong>
+								</li>
+								<li>
+									<span class="pill pill--amber">Abono parcial</span>
+									<strong>{summary.partialCount}</strong>
+								</li>
+								<li>
+									<span class="pill pill--rose">Sin pagar</span>
+									<strong>{summary.unpaidCount}</strong>
+								</li>
+							</ul>
+							<p class="hint">Pedidos activos: <strong>{summary.ordersOpen}</strong> · Entregados: <strong>{summary.ordersDelivered}</strong></p>
+						</section>
+
+						<section class="card">
+							<div class="card__head">
+								<h2 class="card__title">Catálogo</h2>
+							</div>
+							<ul class="pay-list">
+								<li><span>Productos</span><strong>{productCount}</strong></li>
+								<li><span>Valor de lista</span><strong>{money(catalogValue)}</strong></li>
+							</ul>
+							<a class="btn btn--ghost btn--sm" href="/admin/productos">Gestionar productos</a>
+						</section>
+					</div>
+				</div>
+			</div>
+		)
+	}
+</AdminLayout>
+
+<style>
+	.chart {
+		display: grid;
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+		gap: 10px;
+		height: 168px;
+		align-items: end;
+		padding-top: 6px;
+	}
+	.chart__col {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		height: 100%;
+		min-width: 0;
+	}
+	.chart__bars {
+		display: flex;
+		flex: 1;
+		align-items: flex-end;
+		gap: 4px;
+		width: 100%;
+		max-width: 46px;
+		border-bottom: 1px solid var(--adm-line-strong);
+	}
+	.chart__bar {
+		flex: 1;
+		min-height: 3px;
+		border-radius: 3px 3px 0 0;
+		transition: height 0.3s ease;
+	}
+	.chart__bar.is-zero {
+		min-height: 0;
+	}
+	.chart__bar--in {
+		background: var(--adm-purple-2);
+	}
+	.chart__bar--out {
+		background: rgb(255 128 149 / 0.65);
+	}
+	.chart__day {
+		color: var(--adm-muted);
+		font-size: 12.5px;
+		white-space: nowrap;
+	}
+	.chart__legend {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 16px;
+		margin-top: 14px;
+		color: var(--adm-muted);
+		font-size: 13px;
+	}
+	.chart__legend span {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.chart__max {
+		margin-left: auto;
+		color: var(--adm-dim);
+	}
+	.dot {
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		border-radius: 2px;
+	}
+	.dot--in {
+		background: var(--adm-purple-2);
+	}
+	.dot--out {
+		background: rgb(255 128 149 / 0.65);
+	}
+	.code-link {
+		color: var(--adm-ink);
+		font-weight: 600;
+		text-decoration: none;
+		border-bottom: 1px solid rgb(168 85 247 / 0.5);
+	}
+	.code-link:hover {
+		color: #fff;
+		border-color: #fff;
+	}
+	.split {
+		display: flex;
+		height: 8px;
+		overflow: hidden;
+		border-radius: 999px;
+		background: rgb(255 255 255 / 0.06);
+		margin-bottom: 14px;
+	}
+	.split__seg {
 		height: 100%;
 	}
-
-	body {
-		margin: 0;
-		display: grid;
-		place-items: center;
-		background: #ffffff;
-		color: #111111;
-		font-family: system-ui, sans-serif;
+	.split__seg--paid {
+		background: var(--adm-mint);
 	}
-
-	main {
-		display: grid;
-		place-items: center;
-		min-height: 100dvh;
-		padding: 1rem;
+	.split__seg--partial {
+		background: var(--adm-amber);
 	}
-
-	h1 {
-		margin: 0;
-		font-size: clamp(2rem, 6vw, 4rem);
-		font-weight: 600;
-		letter-spacing: -0.02em;
-		text-align: center;
+	.split__seg--unpaid {
+		background: var(--adm-rose);
+	}
+	.pay-list {
+		display: flex;
+		flex-direction: column;
+		gap: 9px;
+		margin: 0 0 12px;
+		padding: 0;
+		list-style: none;
+		font-size: 14.5px;
+	}
+	.pay-list li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+	.pay-list strong {
+		font-variant-numeric: tabular-nums;
+	}
+	.card .btn {
+		margin-top: 4px;
 	}
 </style>

@@ -1,0 +1,257 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { getSession } from "../../lib/auth";
+import { listProducts } from "../../lib/products";
+import { money } from "../../lib/adminFormat";
+
+const session = await getSession(Astro.request);
+const url = Astro.url;
+const msg = url.searchParams.get("msg");
+const editId = Number(url.searchParams.get("edit") || "0");
+
+let products: Awaited<ReturnType<typeof listProducts>> = [];
+let dbError = false;
+if (session) {
+	try {
+		products = await listProducts();
+	} catch {
+		dbError = true;
+	}
+}
+
+const notices: Record<string, string> = {
+	created: "Producto agregado.",
+	updated: "Producto actualizado.",
+	deleted: "Producto eliminado.",
+	bad: "Revisa los datos: hay algo inválido o falta un campo.",
+	error: "No se pudo guardar. Revisa la base de datos."
+};
+const notice = msg ? notices[msg] || "" : "";
+const editing = editId > 0 ? products.find((p) => p.id === editId) : undefined;
+const collections = [
+	{ key: "shirts", label: "Camisetas", sub: "Nuestros Custom" },
+	{ key: "monos", label: "Monos", sub: "Monos Custom" }
+] as const;
+---
+
+<AdminLayout
+	title="Productos"
+	active="productos"
+	notice={notice}
+	noticeKind={msg === "bad" || msg === "error" ? "error" : "ok"}
+>
+	<Fragment slot="actions">
+		<a class="btn btn--ghost btn--sm" href="/admin/productos">Agregar nuevo</a>
+	</Fragment>
+
+	{
+		!session ? null : dbError ? (
+			<p class="adm-alert is-error">No se pudo leer la base de datos. Revisa que PostgreSQL esté encendido.</p>
+		) : (
+			<div class="cols cols--form">
+				<aside class="form-aside">
+					<section class="card" id="form-producto">
+						<div class="card__head">
+							<h2 class="card__title">{editing ? "Editar producto" : "Agregar ropa"}</h2>
+						</div>
+						<form method="post" action="/api/admin/products" enctype="multipart/form-data" class="form-stack">
+							<input type="hidden" name="csrf" value={session.csrf} />
+							<input type="hidden" name="action" value={editing ? "update" : "create"} />
+							{editing && <input type="hidden" name="id" value={editing.id} />}
+							<label class="field">
+								Colección
+								<select name="collection">
+									<option value="shirts" selected={!editing || editing.collection === "shirts"}>Camisetas (Nuestros Custom)</option>
+									<option value="monos" selected={editing?.collection === "monos"}>Monos (Monos Custom)</option>
+								</select>
+							</label>
+							<label class="field">
+								Nombre
+								<input type="text" name="name" required maxlength="80" value={editing?.name || ""} />
+							</label>
+							<label class="field">
+								Precio en USD
+								<input type="number" name="price" required min="0" step="0.01" value={editing ? Number(editing.price).toFixed(2) : ""} />
+							</label>
+							<label class="field">
+								Descripción
+								<textarea name="description" rows="3" maxlength="400">{editing?.description || ""}</textarea>
+							</label>
+							<label class="field">
+								Imagen (PNG, JPG o WEBP, máx. 4 MB)
+								<input type="file" name="image" accept="image/png,image/jpeg,image/webp" />
+							</label>
+							{editing?.image && (
+								<label class="field-row">
+									<input type="checkbox" name="removeImage" value="1" /> Quitar imagen actual
+								</label>
+							)}
+							<div class="form-actions">
+								<button type="submit" class="btn">{editing ? "Guardar cambios" : "Agregar producto"}</button>
+								{editing && <a href="/admin/productos" class="btn btn--ghost">Cancelar</a>}
+							</div>
+						</form>
+					</section>
+				</aside>
+
+				<div class="stack">
+					{collections.map((c) => {
+						const list = products.filter((p) => p.collection === c.key);
+						return (
+							<section class="card">
+								<div class="card__head">
+									<h2 class="card__title">
+										{c.label} <span class="count">{list.length}</span>
+									</h2>
+									<span class="hint">{c.sub}</span>
+								</div>
+								{list.length === 0 ? (
+									<p class="empty">No hay productos en esta colección. Agrega el primero con el formulario.</p>
+								) : (
+									<div class="table-wrap">
+										<table class="table">
+											<thead>
+												<tr>
+													<th>Producto</th>
+													<th class="num">Precio</th>
+													<th class="right">Acciones</th>
+												</tr>
+											</thead>
+											<tbody>
+												{list.map((p) => (
+													<tr>
+														<td>
+															<div class="prod">
+																{p.image ? (
+																	<img src={p.image} alt="" class="thumb" loading="lazy" />
+																) : (
+																	<span class="thumb thumb--empty" aria-hidden="true">—</span>
+																)}
+																<div class="prod__text">
+																	<span class="cell-main">{p.name}</span>
+																	{p.description && <span class="cell-sub">{p.description}</span>}
+																</div>
+															</div>
+														</td>
+														<td class="num">{money(p.price)}</td>
+														<td class="right">
+															<div class="row-actions">
+																<a href={"/admin/productos?edit=" + p.id + "#form-producto"} class="btn btn--ghost btn--sm">
+																	Editar
+																</a>
+																<form
+																	method="post"
+																	action="/api/admin/products"
+																	onsubmit="return confirm('¿Eliminar este producto?')"
+																>
+																	<input type="hidden" name="csrf" value={session.csrf} />
+																	<input type="hidden" name="action" value="delete" />
+																	<input type="hidden" name="id" value={p.id} />
+																	<button type="submit" class="btn btn--danger btn--sm">Eliminar</button>
+																</form>
+															</div>
+														</td>
+													</tr>
+												))}
+											</tbody>
+										</table>
+									</div>
+								)}
+							</section>
+						);
+					})}
+				</div>
+			</div>
+		)
+	}
+</AdminLayout>
+
+<style>
+	.cols--form {
+		grid-template-columns: 330px minmax(0, 1fr);
+		align-items: start;
+	}
+	.form-aside {
+		position: sticky;
+		top: 20px;
+	}
+	.form-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 11px;
+	}
+	.form-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 4px;
+	}
+	.count {
+		display: inline-block;
+		margin-left: 6px;
+		padding: 2px 9px;
+		border-radius: 999px;
+		background: rgb(139 47 216 / 0.32);
+		color: #e4d2fb;
+		font-family: "Barlow", sans-serif;
+		font-size: 13px;
+		font-weight: 600;
+		vertical-align: middle;
+	}
+	.prod {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+	}
+	.thumb {
+		display: block;
+		flex: none;
+		width: 46px;
+		height: 46px;
+		object-fit: contain;
+		border-radius: 8px;
+		background: rgb(255 255 255 / 0.05);
+	}
+	.thumb--empty {
+		display: grid;
+		place-items: center;
+		color: var(--adm-dim);
+	}
+	.prod__text {
+		min-width: 0;
+	}
+	.prod__text .cell-sub {
+		max-width: 380px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.row-actions {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 7px;
+	}
+	.row-actions form {
+		margin: 0;
+	}
+	@media (max-width: 1000px) {
+		.cols--form {
+			grid-template-columns: 1fr;
+		}
+		.form-aside {
+			position: static;
+		}
+	}
+	@media (max-width: 620px) {
+		.prod__text .cell-sub {
+			white-space: normal;
+			max-width: none;
+		}
+		.row-actions {
+			flex-direction: column;
+			align-items: flex-end;
+		}
+	}
+</style>

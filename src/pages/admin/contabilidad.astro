@@ -1,0 +1,259 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { getSession } from "../../lib/auth";
+import {
+	getAccountingSummary,
+	listMovements,
+	listOrders,
+	type MovementRow,
+	type OrderRow
+} from "../../lib/orders";
+import { money, fmtDateTime, payTone, payLabel } from "../../lib/adminFormat";
+
+const session = await getSession(Astro.request);
+const url = Astro.url;
+const msg = url.searchParams.get("msg");
+
+let summary: Awaited<ReturnType<typeof getAccountingSummary>> | null = null;
+let movements: MovementRow[] = [];
+let orders: OrderRow[] = [];
+let dbError = false;
+if (session) {
+	try {
+		summary = await getAccountingSummary();
+		movements = await listMovements(150);
+		orders = await listOrders(200);
+	} catch {
+		dbError = true;
+	}
+}
+
+const notices: Record<string, string> = {
+	added: "Movimiento registrado.",
+	deleted: "Movimiento eliminado.",
+	bad: "Revisa los datos: monto, tipo y descripción."
+};
+const notice = msg ? notices[msg] || "" : "";
+const activeOrders = orders.filter((o) => o.status !== "cancelled");
+const methods = ["Pago Móvil", "Zelle", "Binance", "Transferencia", "Efectivo", "Otro"];
+---
+
+<AdminLayout title="Contabilidad" active="contabilidad" notice={notice} noticeKind={msg === "bad" ? "error" : "ok"}>
+	<Fragment slot="actions">
+		<a class="btn btn--ghost btn--sm" href="/admin/pedidos">Pedidos</a>
+	</Fragment>
+
+	{
+		!session ? null : dbError || !summary ? (
+			<p class="adm-alert is-error">No se pudo leer la base de datos. Revisa que PostgreSQL esté encendido.</p>
+		) : (
+			<div class="stack">
+				<section class="stats" aria-label="Resumen contable">
+					<div class="stat stat--mint">
+						<div class="stat__label">Ingresos</div>
+						<div class="stat__value">{money(summary.incomeTotal)}</div>
+						<div class="stat__note">Pedidos: {money(summary.incomeOrders)} · Otros: {money(summary.incomeOther)}</div>
+					</div>
+					<div class="stat stat--rose">
+						<div class="stat__label">Egresos</div>
+						<div class="stat__value">{money(summary.expenseTotal)}</div>
+						<div class="stat__note">Costos y gastos registrados</div>
+					</div>
+					<div class="stat stat--purple">
+						<div class="stat__label">Balance neto</div>
+						<div class="stat__value">{money(summary.balance)}</div>
+						<div class="stat__note">Ingresos menos egresos</div>
+					</div>
+					<div class="stat">
+						<div class="stat__label">Por cobrar</div>
+						<div class="stat__value">{money(summary.receivable)}</div>
+						<div class="stat__note">Saldo de pedidos activos y entregados</div>
+					</div>
+					<div class="stat">
+						<div class="stat__label">Ventas</div>
+						<div class="stat__value">{money(summary.salesTotal)}</div>
+						<div class="stat__note">{summary.ordersTotal} pedidos · {summary.ordersCancelled} cancelados</div>
+					</div>
+				</section>
+
+				<div class="cols cols--sidebar">
+					<div class="stack">
+						<section class="card">
+							<div class="card__head">
+								<h2 class="card__title">Pedidos y saldos</h2>
+								<span class="hint">{summary.paidCount} pagados · {summary.partialCount} con abono · {summary.unpaidCount} sin pagar</span>
+							</div>
+							{activeOrders.length === 0 ? (
+								<p class="empty">No hay pedidos activos todavía.</p>
+							) : (
+								<div class="table-wrap">
+									<table class="table">
+										<thead>
+											<tr>
+												<th>Pedido</th>
+												<th>Cliente</th>
+												<th class="num">Total</th>
+												<th class="num">Pagado</th>
+												<th class="num">Saldo</th>
+												<th>Estado de pago</th>
+												<th></th>
+											</tr>
+										</thead>
+										<tbody>
+											{activeOrders.map((o) => (
+												<tr>
+													<td class="nowrap">
+														<a class="code-link" href={`/admin/pedidos?ver=${o.id}#pedido-${o.id}`}>{o.code}</a>
+														<span class="cell-sub">{fmtDateTime(o.created_at)}</span>
+													</td>
+													<td>
+														<span class="cell-main">{o.customer_name}</span>
+														<span class="cell-sub">{o.customer_phone}</span>
+													</td>
+													<td class="num">{money(o.total)}</td>
+													<td class="num money-pos">{money(o.paid)}</td>
+													<td class:list={["num", { "money-neg": o.remaining > 0.005 }]}>{money(o.remaining)}</td>
+													<td><span class={`pill pill--${payTone(o.payment_state)}`}>{payLabel(o.payment_state)}</span></td>
+													<td class="right">
+														<a class="btn btn--ghost btn--sm" href={`/admin/pedidos?ver=${o.id}#pedido-${o.id}`}>
+															{o.remaining > 0.005 ? "Cobrar" : "Ver"}
+														</a>
+													</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								</div>
+							)}
+						</section>
+
+						<section class="card">
+							<div class="card__head">
+								<h2 class="card__title">Movimientos</h2>
+								<span class="hint">Todos los ingresos y egresos, del más reciente al más antiguo</span>
+							</div>
+							{movements.length === 0 ? (
+								<p class="empty">Aún no hay movimientos. Registra un pago desde Pedidos o añade un egreso aquí al lado.</p>
+							) : (
+								<div class="table-wrap">
+									<table class="table">
+										<thead>
+											<tr>
+												<th>Fecha</th>
+												<th>Origen</th>
+												<th>Detalle</th>
+												<th>Método</th>
+												<th class="num">Monto</th>
+												<th></th>
+											</tr>
+										</thead>
+										<tbody>
+											{movements.map((m) => (
+												<tr>
+													<td class="nowrap">{fmtDateTime(m.created_at)}</td>
+													<td>
+														{m.order_id && m.order_code ? (
+															<a class="code-link" href={`/admin/pedidos?ver=${m.order_id}#pedido-${m.order_id}`}>{m.order_code}</a>
+														) : (
+															<span class="pill pill--muted">Manual</span>
+														)}
+														{m.customer_name && <span class="cell-sub">{m.customer_name}</span>}
+													</td>
+													<td>
+														{m.note || (m.order_id ? "Cobro de pedido" : m.kind === "income" ? "Ingreso manual" : "Egreso")}
+													</td>
+													<td>{m.method || "—"}</td>
+													<td class:list={["num", m.kind === "income" ? "money-pos" : "money-neg"]}>
+														{m.kind === "income" ? "+" : "−"}
+														{money(m.amount)}
+													</td>
+													<td class="right">
+														<form
+															method="post"
+															action="/api/admin/accounting"
+															onsubmit="return confirm('¿Eliminar este movimiento? El saldo del pedido se recalcula.')"
+														>
+															<input type="hidden" name="csrf" value={session.csrf} />
+															<input type="hidden" name="action" value="delete" />
+															<input type="hidden" name="id" value={m.id} />
+															<button type="submit" class="btn btn--danger btn--sm">Eliminar</button>
+														</form>
+													</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								</div>
+							)}
+						</section>
+					</div>
+
+					<div class="stack">
+						<section class="card">
+							<div class="card__head">
+								<h2 class="card__title">Registrar movimiento</h2>
+							</div>
+							<p class="hint">Usa esto para gastos o ingresos que no vienen de un pedido. Los cobros de pedidos se registran en <a href="/admin/pedidos">Pedidos</a>.</p>
+							<form method="post" action="/api/admin/accounting" class="form-stack">
+								<input type="hidden" name="csrf" value={session.csrf} />
+								<input type="hidden" name="action" value="add" />
+								<label class="field">
+									Tipo
+									<select name="kind">
+										<option value="expense">Egreso (gasto)</option>
+										<option value="income">Ingreso (otro)</option>
+									</select>
+								</label>
+								<label class="field">
+									Monto en USD
+									<input type="number" name="amount" min="0.01" step="0.01" required placeholder="0.00" />
+								</label>
+								<label class="field">
+									Método
+									<input type="text" name="method" list="metodos-contabilidad" maxlength="40" placeholder="Efectivo, Pago Móvil…" />
+								</label>
+								<label class="field">
+									Descripción
+									<input type="text" name="note" maxlength="200" placeholder="Compra de tela, envío…" />
+								</label>
+								<button type="submit" class="btn">Guardar movimiento</button>
+							</form>
+							<datalist id="metodos-contabilidad">
+								{methods.map((m) => <option value={m} />)}
+							</datalist>
+						</section>
+					</div>
+				</div>
+			</div>
+		)
+	}
+</AdminLayout>
+
+<style>
+	.code-link {
+		color: var(--adm-ink);
+		font-weight: 600;
+		text-decoration: none;
+		border-bottom: 1px solid rgb(168 85 247 / 0.5);
+	}
+	.code-link:hover {
+		color: #fff;
+		border-color: #fff;
+	}
+	.form-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 11px;
+		margin-top: 14px;
+	}
+	.form-stack .btn {
+		align-self: flex-start;
+		margin-top: 3px;
+	}
+	.card .hint a {
+		color: #c79bff;
+	}
+	.card form {
+		margin: 0;
+	}
+</style>

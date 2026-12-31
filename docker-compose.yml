@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-zstore}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zstore_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-zstore}
+    ports:
+      - "${POSTGRES_PORT:-55433}:5432"
+    volumes:
+      - zstore_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-zstore} -d ${POSTGRES_DB:-zstore}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  zstore_pgdata:

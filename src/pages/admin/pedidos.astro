@@ -1,0 +1,522 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { getSession } from "../../lib/auth";
+import {
+	listMovements,
+	listOrders,
+	ORDER_STATUSES,
+	ORDER_STATUS_LABELS,
+	type MovementRow,
+	type OrderRow,
+	type OrderStatus
+} from "../../lib/orders";
+import { money, fmtDateTime, statusTone, payTone, statusLabel, payLabel, collectionLabel } from "../../lib/adminFormat";
+
+const session = await getSession(Astro.request);
+const url = Astro.url;
+const msg = url.searchParams.get("msg");
+const filterRaw = url.searchParams.get("estado") || "";
+const filter = (ORDER_STATUSES as readonly string[]).includes(filterRaw) ? (filterRaw as OrderStatus) : "";
+const ver = Number(url.searchParams.get("ver") || "0");
+
+let orders: OrderRow[] = [];
+let orderMovements = new Map<number, MovementRow[]>();
+let dbError = false;
+if (session) {
+	try {
+		orders = await listOrders(200);
+		const movements = await listMovements(500);
+		for (const m of movements) {
+			if (m.order_id === null) continue;
+			const list = orderMovements.get(m.order_id) || [];
+			list.push(m);
+			orderMovements.set(m.order_id, list);
+		}
+	} catch {
+		dbError = true;
+	}
+}
+
+const notices: Record<string, string> = {
+	updated: "Estado del pedido actualizado.",
+	paid: "Pago registrado.",
+	payerror: "No se pudo registrar el pago. Revisa el monto: no puede superar lo que falta por pagar.",
+	bad: "Revisa los datos e intenta de nuevo."
+};
+const notice = msg ? notices[msg] || "" : "";
+const counts = {
+	all: orders.length,
+	...Object.fromEntries(ORDER_STATUSES.map((s) => [s, orders.filter((o) => o.status === s).length]))
+} as Record<string, number>;
+const visible = filter ? orders.filter((o) => o.status === filter) : orders;
+const tabs = [{ key: "", label: "Todos" }, ...ORDER_STATUSES.map((s) => ({ key: s, label: ORDER_STATUS_LABELS[s] }))];
+const methods = ["Pago Móvil", "Zelle", "Binance", "Transferencia", "Efectivo", "Otro"];
+---
+
+<AdminLayout title="Pedidos" active="pedidos" notice={notice} noticeKind={msg === "payerror" || msg === "bad" ? "error" : "ok"}>
+	<Fragment slot="actions">
+		<a class="btn btn--ghost btn--sm" href="/admin/contabilidad">Contabilidad</a>
+	</Fragment>
+
+	{
+		!session ? null : dbError ? (
+			<p class="adm-alert is-error">No se pudo leer la base de datos. Revisa que PostgreSQL esté encendido.</p>
+		) : (
+			<div class="stack">
+				<nav class="tabs" aria-label="Filtrar pedidos por estado">
+					{tabs.map((t) => (
+						<a
+							href={t.key ? "/admin/pedidos?estado=" + t.key : "/admin/pedidos"}
+							class:list={["tabs__item", { "is-active": filter === t.key }]}
+							aria-current={filter === t.key ? "page" : undefined}
+						>
+							{t.label}
+							<span class="tabs__count">{counts[t.key] || 0}</span>
+						</a>
+					))}
+				</nav>
+
+				<datalist id="metodos-pago">
+					{methods.map((m) => <option value={m} />)}
+				</datalist>
+
+				{visible.length === 0 ? (
+					<div class="card">
+						<p class="empty">
+							{orders.length === 0
+								? "Todavía no hay pedidos. Cuando un cliente envíe su carrito desde la tienda, lo verás aquí."
+								: "No hay pedidos con este estado."}
+						</p>
+					</div>
+				) : (
+					<div class="orders">
+						{visible.map((o) => {
+							const total = Number(o.total);
+							const pct = total > 0 ? Math.min(100, Math.round((o.paid / total) * 100)) : 0;
+							const payments = (orderMovements.get(o.id) || []).filter((m) => m.kind === "income");
+							return (
+								<details class="order" id={`pedido-${o.id}`} open={ver === o.id}>
+									<summary class="order__summary">
+										<div class="order__id">
+											<span class="order__code">{o.code}</span>
+											<span class="cell-sub">{fmtDateTime(o.created_at)}</span>
+										</div>
+										<div class="order__who">
+											<span class="cell-main">{o.customer_name}</span>
+											<span class="cell-sub">{o.customer_phone}</span>
+										</div>
+										<div class="order__cell">
+											<span class={`pill pill--${statusTone(o.status)}`}>{statusLabel(o.status)}</span>
+										</div>
+										<div class="order__pay">
+											<span class="order__amounts">
+												<span class={`pill pill--${payTone(o.payment_state)}`}>{payLabel(o.payment_state)}</span>
+												<span class="order__nums">
+													{money(o.paid)} <span>/ {money(total)}</span>
+												</span>
+											</span>
+											<div class={`progress progress--${o.payment_state}`}>
+												<span style={`width:${pct}%`} />
+											</div>
+										</div>
+										<svg class="order__chev" viewBox="0 0 24 24" aria-hidden="true">
+											<path d="m6 9 6 6 6-6" />
+										</svg>
+									</summary>
+
+									<div class="order__body">
+										<div class="order__items">
+											<table class="table">
+												<thead>
+													<tr>
+														<th>Producto</th>
+														<th class="num">Cant.</th>
+														<th class="num">Precio</th>
+														<th class="num">Subtotal</th>
+													</tr>
+												</thead>
+												<tbody>
+													{o.items.map((it) => (
+														<tr>
+															<td>
+																<span class="cell-main">{it.name}</span>
+																<span class="cell-sub">{collectionLabel(it.collection)}</span>
+															</td>
+															<td class="num">{it.qty}</td>
+															<td class="num">{money(it.price)}</td>
+															<td class="num">{money(Number(it.price) * it.qty)}</td>
+														</tr>
+													))}
+												</tbody>
+												<tfoot>
+													<tr>
+														<td colSpan="3" class="right"><strong>Total</strong></td>
+														<td class="num"><strong>{money(total)}</strong></td>
+													</tr>
+												</tfoot>
+											</table>
+
+											<dl class="order__meta">
+												{o.customer_email && (
+													<>
+														<dt>Correo</dt>
+														<dd>{o.customer_email}</dd>
+													</>
+												)}
+												{o.delivery && (
+													<>
+														<dt>Entrega</dt>
+														<dd>{o.delivery}</dd>
+													</>
+												)}
+												{o.note && (
+													<>
+														<dt>Nota</dt>
+														<dd>{o.note}</dd>
+													</>
+												)}
+											</dl>
+
+											{payments.length > 0 && (
+												<div class="order__payments">
+													<h3>Pagos recibidos</h3>
+													<ul>
+														{payments.map((p) => (
+															<li>
+																<span>{fmtDateTime(p.created_at)} · {p.method || "Sin método"}</span>
+																<span class="money-pos">+{money(p.amount)}</span>
+															</li>
+														))}
+													</ul>
+												</div>
+											)}
+										</div>
+
+										<div class="order__forms">
+											<form method="post" action="/api/admin/orders" class="mini-form">
+												<input type="hidden" name="csrf" value={session.csrf} />
+												<input type="hidden" name="action" value="status" />
+												<input type="hidden" name="id" value={o.id} />
+												<label class="field">
+													Estado del pedido
+													<select name="status">
+														{ORDER_STATUSES.map((s) => (
+															<option value={s} selected={o.status === s}>{ORDER_STATUS_LABELS[s]}</option>
+														))}
+													</select>
+												</label>
+												<button type="submit" class="btn btn--ghost btn--sm">Guardar estado</button>
+											</form>
+
+											{o.remaining > 0.005 && o.status !== "cancelled" ? (
+												<form method="post" action="/api/admin/orders" class="mini-form">
+													<input type="hidden" name="csrf" value={session.csrf} />
+													<input type="hidden" name="action" value="payment" />
+													<input type="hidden" name="id" value={o.id} />
+													<p class="mini-form__title">Registrar pago</p>
+													<p class="hint">Falta por cobrar: <strong class="money-pos">{money(o.remaining)}</strong></p>
+													<label class="field">
+														Monto en USD
+														<input
+															type="number"
+															name="amount"
+															min="0.01"
+															step="0.01"
+															max={o.remaining.toFixed(2)}
+															value={o.remaining.toFixed(2)}
+															required
+														/>
+													</label>
+													<label class="field">
+														Método
+														<input type="text" name="method" list="metodos-pago" maxlength="40" placeholder="Pago Móvil, Zelle…" />
+													</label>
+													<label class="field">
+														Nota o referencia
+														<input type="text" name="note" maxlength="200" placeholder="Últimos dígitos, referencia…" />
+													</label>
+													<button type="submit" class="btn btn--sm">Registrar pago</button>
+												</form>
+											) : o.status === "cancelled" ? (
+												<p class="hint">Este pedido está cancelado.</p>
+											) : (
+												<p class="paid-note">Pedido pagado en su totalidad.</p>
+											)}
+										</div>
+									</div>
+								</details>
+							);
+						})}
+					</div>
+				)}
+			</div>
+		)
+	}
+</AdminLayout>
+
+<style>
+	.tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.tabs__item {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		padding: 7px 12px;
+		border: 1px solid var(--adm-line);
+		border-radius: 999px;
+		color: var(--adm-muted);
+		font-size: 14px;
+		font-weight: 600;
+		text-decoration: none;
+		transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+	}
+	.tabs__item:hover {
+		color: #fff;
+		border-color: var(--adm-line-strong);
+	}
+	.tabs__item.is-active {
+		background: var(--adm-purple);
+		border-color: var(--adm-purple);
+		color: #fff;
+	}
+	.tabs__count {
+		font-size: 12px;
+		font-weight: 700;
+		padding: 1px 6px;
+		border-radius: 999px;
+		background: rgb(255 255 255 / 0.12);
+		font-variant-numeric: tabular-nums;
+	}
+	.orders {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.order {
+		border: 1px solid var(--adm-line);
+		border-radius: 14px;
+		background: var(--adm-panel);
+		overflow: hidden;
+	}
+	.order[open] {
+		border-color: var(--adm-line-strong);
+	}
+	.order__summary {
+		display: grid;
+		grid-template-columns: minmax(128px, 0.9fr) minmax(140px, 1.1fr) auto minmax(190px, 1.2fr) auto;
+		align-items: center;
+		gap: 12px 18px;
+		padding: 14px 18px;
+		cursor: pointer;
+		list-style: none;
+		transition: background 0.15s ease;
+	}
+	.order__summary::-webkit-details-marker {
+		display: none;
+	}
+	.order__summary:hover {
+		background: rgb(255 255 255 / 0.025);
+	}
+	.order__summary:focus-visible {
+		outline: 2px solid var(--adm-purple-2);
+		outline-offset: -2px;
+	}
+	.order__code {
+		font-family: "Barlow Condensed", sans-serif;
+		font-size: 20px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		line-height: 1.1;
+	}
+	.order__who,
+	.order__id {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.order__pay {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.order__amounts {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+	.order__nums {
+		font-size: 14px;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.order__nums span {
+		color: var(--adm-dim);
+		font-weight: 400;
+	}
+	.order__chev {
+		width: 20px;
+		height: 20px;
+		fill: none;
+		stroke: var(--adm-muted);
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		transition: transform 0.2s ease;
+	}
+	.order[open] .order__chev {
+		transform: rotate(180deg);
+	}
+	.order__body {
+		display: grid;
+		grid-template-columns: minmax(0, 1.4fr) minmax(220px, 0.8fr);
+		gap: 22px;
+		padding: 18px;
+		border-top: 1px solid var(--adm-line);
+		background: #100c17;
+	}
+	.order__body .table td,
+	.order__body .table th {
+		padding-left: 6px;
+		padding-right: 6px;
+	}
+	.order__body tfoot td {
+		border-top: 1px solid var(--adm-line-strong);
+		padding-top: 10px;
+	}
+	.order__meta {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 4px 12px;
+		margin: 14px 0 0;
+		font-size: 14px;
+	}
+	.order__meta dt {
+		color: var(--adm-dim);
+	}
+	.order__meta dd {
+		margin: 0;
+		color: var(--adm-ink);
+		overflow-wrap: anywhere;
+	}
+	.order__payments {
+		margin-top: 16px;
+	}
+	.order__payments h3 {
+		margin: 0 0 6px;
+		color: var(--adm-dim);
+		font-size: 12px;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+	.order__payments ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: 14px;
+	}
+	.order__payments li {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 6px 0;
+		border-bottom: 1px dashed var(--adm-line);
+	}
+	.order__payments li:last-child {
+		border-bottom: 0;
+	}
+	.order__payments li span:first-child {
+		color: var(--adm-muted);
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.order__forms {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+	.mini-form {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 14px;
+		border: 1px solid var(--adm-line);
+		border-radius: 10px;
+		background: var(--adm-panel);
+	}
+	.mini-form__title {
+		margin: 0 0 2px;
+		font-family: "Barlow Condensed", sans-serif;
+		font-size: 18px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+	.mini-form .btn {
+		align-self: flex-start;
+		margin-top: 2px;
+	}
+	.paid-note {
+		margin: 0;
+		padding: 12px 14px;
+		border: 1px solid rgb(116 242 192 / 0.3);
+		border-radius: 10px;
+		background: rgb(116 242 192 / 0.07);
+		color: #b9f7dd;
+		font-size: 14px;
+	}
+
+	@media (max-width: 1080px) {
+		.order__summary {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+		}
+		.order__id {
+			grid-column: 1;
+		}
+		.order__who {
+			grid-column: 2;
+		}
+		.order__cell {
+			grid-column: 3;
+			justify-self: end;
+		}
+		.order__pay {
+			grid-column: 1 / 3;
+		}
+		.order__chev {
+			grid-column: 3;
+			grid-row: 2;
+			justify-self: end;
+		}
+	}
+	@media (max-width: 760px) {
+		.order__summary {
+			grid-template-columns: minmax(0, 1fr) auto;
+			padding: 14px;
+		}
+		.order__cell {
+			grid-column: 2;
+			grid-row: 1;
+		}
+		.order__who {
+			grid-column: 1 / -1;
+			grid-row: 2;
+		}
+		.order__pay {
+			grid-column: 1 / -1;
+			grid-row: 3;
+		}
+		.order__chev {
+			display: none;
+		}
+		.order__body {
+			grid-template-columns: 1fr;
+			padding: 14px;
+		}
+	}
+</style>

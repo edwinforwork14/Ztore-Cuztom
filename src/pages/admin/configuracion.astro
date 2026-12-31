@@ -1,0 +1,163 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { getSession } from "../../lib/auth";
+import { getSettings } from "../../lib/settings";
+
+const session = await getSession(Astro.request);
+const url = Astro.url;
+const msg = url.searchParams.get("msg");
+
+const settings = await getSettings();
+
+const notices: Record<string, string> = {
+	saved: "Configuración guardada.",
+	password: "Contraseña actualizada. Las otras sesiones se cerraron.",
+	pwbad: "La contraseña actual no es correcta.",
+	pwshort: "La contraseña nueva debe tener al menos 10 caracteres.",
+	pwmatch: "La confirmación no coincide con la contraseña nueva.",
+	pwsame: "La contraseña nueva debe ser diferente a la actual.",
+	bad: "No se pudo guardar. Revisa los datos."
+};
+const notice = msg ? notices[msg] || "" : "";
+const noticeKind = ["pwbad", "pwshort", "pwmatch", "pwsame", "bad"].includes(msg || "") ? "error" : "ok";
+---
+
+<AdminLayout title="Configuración" active="configuracion" notice={notice} noticeKind={noticeKind}>
+	{
+		!session ? null : (
+			<div class="cols cols--2">
+				<div class="stack">
+					<section class="card">
+						<div class="card__head">
+							<h2 class="card__title">Datos de la tienda</h2>
+						</div>
+						<p class="hint">Estos textos se muestran al cliente cuando envía un pedido desde la tienda.</p>
+						<form method="post" action="/api/admin/settings" class="form-stack">
+							<input type="hidden" name="csrf" value={session.csrf} />
+							<input type="hidden" name="action" value="settings" />
+							<label class="field">
+								Nombre de la tienda
+								<input type="text" name="store_name" maxlength="60" value={settings.store_name} required />
+							</label>
+							<label class="field">
+								Teléfono o WhatsApp de contacto
+								<input
+									type="text"
+									name="contact_phone"
+									maxlength="40"
+									value={settings.contact_phone}
+									placeholder="+58 412 000 0000"
+								/>
+							</label>
+							<label class="field">
+								Datos para pagar
+								<textarea name="payment_details" rows="4" maxlength="600">{settings.payment_details}</textarea>
+							</label>
+							<label class="field">
+								Mensaje de confirmación del pedido
+								<textarea name="order_note" rows="2" maxlength="300">{settings.order_note}</textarea>
+							</label>
+							<button type="submit" class="btn">Guardar configuración</button>
+						</form>
+					</section>
+
+					<section class="card">
+						<div class="card__head">
+							<h2 class="card__title">Seguridad</h2>
+						</div>
+						<ul class="sec-list">
+							<li>
+								<strong>Contraseña</strong>
+								<span>Guardada con hash scrypt y sal aleatoria. Nunca se guarda en texto plano.</span>
+							</li>
+							<li>
+								<strong>Sesión</strong>
+								<span>Cookie <code>zstore_session</code> HttpOnly y SameSite=Lax. El token se guarda hasheado en la base de datos.</span>
+							</li>
+							<li>
+								<strong>Formularios</strong>
+								<span>Token CSRF por sesión, validación de origen y bloqueo de intentos repetidos al iniciar sesión.</span>
+							</li>
+							<li>
+								<strong>Imágenes</strong>
+								<span>Se validan por contenido real (PNG, JPG o WEBP), con un máximo de 4 MB y nombre aleatorio.</span>
+							</li>
+						</ul>
+					</section>
+				</div>
+
+				<div class="stack">
+					<section class="card">
+						<div class="card__head">
+							<h2 class="card__title">Cambiar contraseña</h2>
+						</div>
+						<p class="hint">
+							Cuenta actual: <strong>{session.email}</strong>. Mínimo 10 caracteres. Al cambiarla se cierran las otras sesiones abiertas.
+						</p>
+						<form method="post" action="/api/admin/settings" class="form-stack">
+							<input type="hidden" name="csrf" value={session.csrf} />
+							<input type="hidden" name="action" value="password" />
+							<label class="field">
+								Contraseña actual
+								<input type="password" name="current_password" autocomplete="current-password" required maxlength="200" />
+							</label>
+							<label class="field">
+								Contraseña nueva
+								<input type="password" name="new_password" autocomplete="new-password" required minlength="10" maxlength="200" />
+							</label>
+							<label class="field">
+								Repite la contraseña nueva
+								<input type="password" name="confirm_password" autocomplete="new-password" required minlength="10" maxlength="200" />
+							</label>
+							<button type="submit" class="btn">Actualizar contraseña</button>
+						</form>
+					</section>
+
+					<section class="card">
+						<div class="card__head">
+							<h2 class="card__title">Base de datos</h2>
+						</div>
+						<p class="hint">
+							Los pedidos, movimientos y esta configuración viven en PostgreSQL. Para respaldar, usa <code>docker compose exec db pg_dump -U zstore zstore</code>.
+						</p>
+					</section>
+				</div>
+			</div>
+		)
+	}
+</AdminLayout>
+
+<style>
+	.form-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 11px;
+		margin-top: 14px;
+	}
+	.form-stack .btn {
+		align-self: flex-start;
+		margin-top: 3px;
+	}
+	.sec-list {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: 14px;
+	}
+	.sec-list li {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding-left: 12px;
+		border-left: 2px solid rgb(139 47 216 / 0.45);
+	}
+	.sec-list strong {
+		font-weight: 600;
+	}
+	.sec-list span {
+		color: var(--adm-muted);
+	}
+</style>
